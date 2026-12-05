@@ -1,4 +1,4 @@
-import { ArrowUpRight, Dumbbell, Send } from "lucide-react";
+import { ArrowUpRight, Send } from "lucide-react";
 import Link from "next/link";
 import { SiteNavigation } from "./site-navigation";
 import { getCategoryTree } from "@/lib/products";
@@ -19,15 +19,20 @@ function WhatsApp({ size }: { size: number }) {
 
 const socialIcons = { Telegram: Send, Instagram, WhatsApp };
 
-export function Wordmark() {
-  return <Link href="/" className="wordmark" aria-label={`${siteConfig.name} — главная`}><span><Dumbbell size={23} strokeWidth={2.5} aria-hidden /></span>{siteConfig.name}</Link>;
+export function Logo() {
+  return (
+    <Link href="/" className="wordmark" aria-label={`${siteConfig.name} — главная`}>
+      {siteConfig.name.toUpperCase()}
+      <span className="wordmark-stripes" aria-hidden />
+    </Link>
+  );
 }
 
 export function Header() {
   return (
     <header className="site-header">
       <div className="container header-row">
-        <Wordmark />
+        <Logo />
         <SiteNavigation categories={getCategoryTree()} />
         <Link className="header-catalog" href="/catalog">В каталог <ArrowUpRight size={18} aria-hidden /></Link>
       </div>
@@ -54,7 +59,7 @@ export function Footer() {
     <footer className="site-footer">
       <div className="stripe-rule" aria-hidden />
       <div className="container footer-row">
-        <Wordmark />
+        <Logo />
         <nav aria-label="Навигация в подвале"><Link href="/catalog">Каталог</Link><Link href="/contacts">Контакты</Link></nav>
         <SocialLinks />
       </div>

@@ -6,9 +6,9 @@ import { siteConfig } from "@/lib/contacts";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: `${siteConfig.name} — спортивное питание`, template: `%s · ${siteConfig.name}` },
+  title: { default: `${siteConfig.name} — спортивное питание`, template: `%s — ${siteConfig.name}` },
   description: siteConfig.description,
-  openGraph: { siteName: siteConfig.name, locale: "ru_RU", type: "website" },
+  openGraph: { siteName: siteConfig.name, description: siteConfig.description, locale: "ru_RU", type: "website" },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

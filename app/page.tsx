@@ -1,5 +1,6 @@
 import { ArrowDown, ArrowRight, ArrowUpRight, BadgeRussianRuble, Beaker, BicepsFlexed, Dumbbell, Layers3, MessageCircle, Pill, Sparkles, Zap } from "lucide-react";
 import Link from "next/link";
+import { Recommendations } from "@/components/recommendations";
 import { ProductGrid } from "@/components/product-card";
 import { SocialLinks } from "@/components/site-chrome";
 import { categoryHref } from "@/lib/categories";
@@ -60,15 +61,18 @@ export default function Home() {
       <section className="container hero">
         <div className="hero-copy">
           <h1>{heroTitle[0]} <span>{heroTitle[1]}</span></h1>
-          <p>{siteConfig.description}.</p>
+          <p>{siteConfig.tagline}.</p>
           <Link className="button button-primary hero-cta" href="/catalog">Смотреть каталог <ArrowUpRight size={22} aria-hidden /></Link>
           <div className="hero-links">
+            <a href="#recommendations">Подобрать комплекс <ArrowDown size={17} aria-hidden /></a>
             <Link href="/catalog?gender=M">Для него <ArrowRight size={17} aria-hidden /></Link>
             <Link href="/catalog?gender=F">Для неё <ArrowRight size={17} aria-hidden /></Link>
           </div>
         </div>
         <HeroArt />
       </section>
+
+      <Recommendations />
 
       <section className="container section" aria-labelledby="category-title">
         <div className="section-lead">

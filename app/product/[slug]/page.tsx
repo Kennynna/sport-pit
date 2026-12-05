@@ -5,6 +5,7 @@ import { Breadcrumbs } from "@/components/breadcrumbs";
 import { ProductActions } from "@/components/product-actions";
 import { ProductGrid } from "@/components/product-card";
 import { ProductGallery } from "@/components/product-media";
+import { siteConfig } from "@/lib/contacts";
 import { categoryHref } from "@/lib/categories";
 import { formatPrice, getCategoryTree, getProductBySlug, getProducts, getRelated } from "@/lib/products";
 
@@ -17,8 +18,8 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const product = getProductBySlug((await params).slug);
   if (!product) notFound();
-  const description = product.description ?? `${product.title}. Розничная цена и характеристики товара.`;
-  return { title: product.title, description, openGraph: { title: product.title, description, images: product.images } };
+  const description = `${product.description ?? `${product.title}. Розничная цена и характеристики товара.`} ${siteConfig.name}.`;
+  return { title: product.title, description, openGraph: { title: product.title, siteName: siteConfig.name, description, images: product.images } };
 }
 
 export default async function ProductPage({ params }: Props) {

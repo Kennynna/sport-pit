@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { ProductGrid } from "@/components/product-card";
+import { siteConfig } from "@/lib/contacts";
 import { categoryHref } from "@/lib/categories";
 import { getCategoryTree, getProducts } from "@/lib/products";
 
@@ -39,7 +40,7 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { group, child } = resolveSection((await params).section);
   const title = child?.name ?? group?.name ?? "Каталог";
-  return { title, description: `${title} — каталог спортивных добавок с розничными ценами.` };
+  return { title, description: `${title} — каталог спортивных добавок ${siteConfig.name} с розничными ценами.` };
 }
 
 function CatalogSkeleton() {

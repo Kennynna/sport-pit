@@ -6,7 +6,7 @@ import { siteConfig } from "@/lib/contacts";
 
 export const metadata: Metadata = {
   title: "Контакты",
-  description: "Телефон, часы работы и ссылки на мессенджеры.",
+  description: `Телефон, часы работы и ссылки на мессенджеры ${siteConfig.name}.`,
 };
 
 export default function Contacts() {

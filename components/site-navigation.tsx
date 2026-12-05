@@ -62,6 +62,7 @@ export function SiteNavigation({ categories }: { categories: Category[] }) {
             </div>
           </div>
         </details>
+        <Link href="/#recommendations">Рекомендации</Link>
         <Link href="/contacts">Контакты</Link>
       </nav>
       <button ref={mobileToggle} type="button" className="mobile-toggle icon-button" aria-label="Открыть меню" aria-haspopup="dialog" aria-controls="mobile-menu" onClick={() => drawer.current?.showModal()}>
@@ -83,6 +84,7 @@ export function SiteNavigation({ categories }: { categories: Category[] }) {
               {category.children.map((child) => <Link key={child.slug} href={categoryHref(category.slug, child.slug)} onClick={closeMenus}>{child.name}</Link>)}
             </details>
           ) : <Link key={category.slug} href={categoryHref(category.slug)} onClick={closeMenus}>{category.name}</Link>)}
+          <Link href="/#recommendations" onClick={closeMenus}>Рекомендации</Link>
           <Link href="/contacts" onClick={closeMenus}>Контакты</Link>
         </nav>
       </dialog>

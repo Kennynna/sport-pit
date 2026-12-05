@@ -1,0 +1,18 @@
+{
+  "weight-loss": {
+    "base": "levrone-anabolic-iso-whey-2-kg-banana-peach",
+    "casein": "ylp-casein-900-g-chocolate",
+    "creatine": "regpharm-creatine-monohydrate-300-g"
+  },
+  "muscle-gain": {
+    "base": "levrone-gold-whey-2-kg-banana-peach",
+    "creatine": "regpharm-creatine-monohydrate-300-g",
+    "preworkout": "dorian-yates-blood-guts-blueberry-380-g",
+    "casein": "ylp-casein-900-g-chocolate"
+  },
+  "mass-gain": {
+    "base": "nuclear-nutrition-atomic-mass-3-kg-bunty",
+    "creatine": "regpharm-creatine-monohydrate-300-g",
+    "whey": "levrone-gold-whey-2-kg-banana-peach"
+  }
+}
