@@ -1,36 +1,56 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# BRAND — витрина Sport Pit
 
-## Getting Started
+Адаптивная витрина спортивных добавок на Next.js. Главная, каталог с фильтрами и пагинацией, страницы товаров и контакты.
 
-First, run the development server:
+## Запуск
 
 ```bash
+npm ci
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Витрина откроется на [localhost:3000](http://localhost:3000). Очищенный каталог уже доступен в репозитории. Для сборки используйте `npm run build`, для запуска сборки — `npm start`. Перед размещением задайте `SITE_URL` с адресом сайта для sitemap и robots.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Обновление каталога
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python3 -m pip install -r scripts/requirements.txt
+npm run import:products -- "/путь/к/спортпит.xls" "/путь/к/пептиды.xls"
+```
 
-## Learn More
+Первым аргументом передаётся прайс спортивного питания, вторым — прайс пептидов. Импорт ищет цену по заголовку «розница» на листе «Прайс-лист». В исходных книгах это колонка D. Исходные книги хранятся отдельно, а отчёт исключений содержит источник, номер строки и причину. Позиции из прайса пептидов вынесены на проверку розничного статуса. В том числе это строки с тирзепатидом, ретатрутидом и хорионическим гонадотропином.
 
-To learn more about Next.js, take a look at the following resources:
+| Категория | Позиций |
+| --- | ---: |
+| Протеины | 147 |
+| Гейнеры | 52 |
+| BCAA | 54 |
+| Креатин | 37 |
+| Аминокислоты | 51 |
+| Донаторы азота | 9 |
+| L-карнитин | 24 |
+| Предтренировочные комплексы | 53 |
+| Жиросжигатели | 7 |
+| Энергетики | 7 |
+| Изотоники и углеводы | 2 |
+| Витамины и минералы | 142 |
+| Суставы и связки | 27 |
+| Здоровье и красота | 50 |
+| Тестобустеры | 8 |
+| Пептиды | 0 |
+| Другие добавки | 53 |
+| **Всего** | **723** |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Из 997 товарных строк исключены 274. Среди них 131 строка с продуктами питания, 17 с аксессуарами, 19 с неясной категорией и 107 с неясным статусом розничной продажи. Список для проверки доступен в [отчёте исключений](data/excluded-report.json). Позиции резервной категории собраны на странице [«Другие добавки»](http://localhost:3000/catalog/other).
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Что менять
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `lib/contacts.ts` — название бренда, часы работы, телефон и ссылки на соцсети.
+- `lib/categories.ts` — дерево категорий и подкатегорий для обеих версий меню.
+- `lib/content.ts` — заголовок главной и запасные варианты.
+- `data/category-overrides.json` — категория и подкатегория по slug.
+- `data/gender-overrides.json` — метка по slug, значения `M`, `F` или `U`.
+- `data/photo-overrides.json` — массив путей к фотографиям по slug. Локальные файлы можно положить в `public/products/` и прописать пути вида `/products/photo.webp`. После редактирования переопределений запустите импорт повторно.
+- `PROJECT_STATUS.md` — текущий этап и оставшиеся работы.

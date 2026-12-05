@@ -1,69 +1,111 @@
-import Image from "next/image";
+import { ArrowDown, ArrowRight, ArrowUpRight, BadgeRussianRuble, Beaker, BicepsFlexed, Dumbbell, Layers3, MessageCircle, Pill, Sparkles, Zap } from "lucide-react";
+import Link from "next/link";
+import { ProductGrid } from "@/components/product-card";
+import { SocialLinks } from "@/components/site-chrome";
+import { categoryHref } from "@/lib/categories";
+import { siteConfig } from "@/lib/contacts";
+import { heroTitle } from "@/lib/content";
+import { getCategoryTree, getProducts, type Product } from "@/lib/products";
+
+const tiles = [
+  { slug: "protein", icon: Dumbbell, tone: "rose" },
+  { slug: "creatine", icon: Zap, tone: "mustard" },
+  { slug: "amino", icon: Sparkles, tone: "teal" },
+  { slug: "peptides", icon: Beaker, tone: "paper" },
+] as const;
+const featuredGroups = ["protein", "creatine", "amino", "vitamins", "gainers", "preworkout", "joints", "carnitine"];
+
+function HeroArt() {
+  return (
+    <div className="hero-art" aria-hidden>
+      <svg className="poster-stripes" viewBox="0 0 640 490" preserveAspectRatio="xMidYMid slice">
+        <path d="M-65 555 713 63" stroke="#1e1a16" strokeWidth="150" />
+        <path d="M-65 500 713 8" stroke="#f4ebdc" strokeWidth="43" />
+        <path d="M-65 548 713 56" stroke="#e6a532" strokeWidth="44" />
+        <path d="M-65 596 713 104" stroke="#1f6f6b" strokeWidth="44" />
+      </svg>
+      <svg className="poster-emblem" viewBox="0 0 350 350" fill="none">
+        <defs>
+          <path id="stamp-top" d="M53 175a122 122 0 1 1 244 0" />
+          <path id="stamp-bottom" d="M56 185a119 119 0 0 0 238 0" />
+        </defs>
+        <circle cx="181" cy="183" r="151" fill="#1e1a16" />
+        <circle cx="175" cy="175" r="151" fill="#f4ebdc" stroke="#1e1a16" strokeWidth="4" />
+        <circle cx="175" cy="175" r="140" stroke="#1e1a16" strokeWidth="1.5" />
+        <circle cx="175" cy="175" r="94" fill="#e6a532" stroke="#1e1a16" strokeWidth="2" />
+        <circle cx="175" cy="175" r="81" stroke="#1e1a16" strokeWidth="1.5" />
+        <path d="M93 175h164M175 93v164M117 117l116 116m0-116L117 233" stroke="#1e1a16" strokeWidth="1" opacity=".22" />
+        <g transform="rotate(-35 175 175)" stroke="#1e1a16" strokeWidth="5" strokeLinejoin="round">
+          <rect x="113" y="165" width="124" height="20" rx="8" fill="#1e1a16" />
+          <rect x="105" y="153" width="23" height="44" rx="5" fill="#dc5038" />
+          <rect x="125" y="142" width="24" height="66" rx="5" fill="#dc5038" />
+          <rect x="222" y="153" width="23" height="44" rx="5" fill="#1f6f6b" />
+          <rect x="201" y="142" width="24" height="66" rx="5" fill="#1f6f6b" />
+        </g>
+        <path d="m52 174 5 5-5 5-5-5 5-5Zm246 0 5 5-5 5-5-5 5-5Z" fill="#1e1a16" />
+        <g fill="#1e1a16" fontSize="18" fontWeight="800" textAnchor="middle" letterSpacing="3">
+          <text><textPath href="#stamp-top" startOffset="50%">ДЛЯ НЕГО</textPath></text>
+          <text><textPath href="#stamp-bottom" startOffset="50%">ДЛЯ НЕЁ</textPath></text>
+        </g>
+      </svg>
+    </div>
+  );
+}
 
 export default function Home() {
+  const groups = getCategoryTree();
+  const featured = featuredGroups.map((group) => getProducts(group)[0]).filter((p): p is Product => Boolean(p));
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <>
+      <section className="container hero">
+        <div className="hero-copy">
+          <h1>{heroTitle[0]} <span>{heroTitle[1]}</span></h1>
+          <p>{siteConfig.description}.</p>
+          <Link className="button button-primary hero-cta" href="/catalog">Смотреть каталог <ArrowUpRight size={22} aria-hidden /></Link>
+          <div className="hero-links">
+            <Link href="/catalog?gender=M">Для него <ArrowRight size={17} aria-hidden /></Link>
+            <Link href="/catalog?gender=F">Для неё <ArrowRight size={17} aria-hidden /></Link>
+          </div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+        <HeroArt />
+      </section>
+
+      <section className="container section" aria-labelledby="category-title">
+        <div className="section-lead">
+          <h2 id="category-title">Категории</h2>
+          <Link href="/catalog" className="text-link">Весь каталог <ArrowUpRight size={19} aria-hidden /></Link>
         </div>
-      </main>
-    </div>
+        <div className="tile-grid">
+          {tiles.map(({ slug, icon: Icon, tone }) => (
+            <Link key={slug} href={categoryHref(slug)} className={`category-tile tile-${tone}`}>
+              <Icon size={34} strokeWidth={1.85} aria-hidden />
+              <span>{groups.find((item) => item.slug === slug)?.name}</span>
+              <ArrowUpRight className="tile-arrow" size={23} aria-hidden />
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      <section className="container audience" aria-label="Подборки для него и для неё">
+        <Link href="/catalog?gender=M" className="audience-men"><BicepsFlexed size={30} aria-hidden /><span>Для него</span><ArrowUpRight size={24} aria-hidden /></Link>
+        <Link href="/catalog?gender=F" className="audience-women"><Pill size={30} aria-hidden /><span>Для неё</span><ArrowUpRight size={24} aria-hidden /></Link>
+      </section>
+
+      <section className="container section" aria-labelledby="featured-title">
+        <div className="section-lead"><h2 id="featured-title">Из каталога</h2><ArrowDown size={25} aria-hidden /></div>
+        <ProductGrid products={featured} />
+      </section>
+
+      <section className="container benefits" aria-label="О витрине">
+        <div><BadgeRussianRuble size={24} aria-hidden /><span>Розничные цены в каталоге</span></div>
+        <div><Layers3 size={24} aria-hidden /><span>Подбор по категориям</span></div>
+        <div><MessageCircle size={24} aria-hidden /><span>Связь в мессенджерах</span></div>
+      </section>
+
+      <section className="container section social-section" aria-labelledby="social-title">
+        <div className="section-lead"><h2 id="social-title">На связи</h2><Link href="/contacts" className="text-link">Контакты <ArrowUpRight size={19} aria-hidden /></Link></div>
+        <SocialLinks cards />
+      </section>
+    </>
   );
 }
