@@ -1,0 +1,45 @@
+name: sport-pit
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: sport_pit
+      POSTGRES_DB: sport_pit
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sport-pit-local}
+    ports:
+      - "127.0.0.1:55437:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "sport_pit", "-d", "sport_pit"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+  backend:
+    build:
+      context: .
+      target: backend
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?}
+      ADMIN_LOGIN: ${ADMIN_LOGIN:?}
+      ADMIN_HASH: ${ADMIN_HASH:?}
+      PORT: 4070
+      PGHOST: db
+      PGDATABASE: sport_pit
+      PGUSER: sport_pit
+      PGPASSWORD: ${POSTGRES_PASSWORD:-sport-pit-local}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:14070:4070"
+  frontend:
+    build:
+      context: .
+      target: frontend
+    ports:
+      - "127.0.0.1:13000:3000"
+volumes:
+  postgres_data:
+
+
