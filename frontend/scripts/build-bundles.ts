@@ -1,8 +1,15 @@
 import { readFileSync, writeFileSync } from "node:fs";
-import type { Product } from "../lib/products";
-import type { BundleMap, GoalId, SlotId } from "../lib/recommendations";
+import { audiences, recommendations, type Audience, type BundleMap, type GoalId, type SlotId } from "../lib/recommendations.ts";
 
-type Candidate = Product & {
+/** Запись исходного каталога data/products.json. */
+type Candidate = {
+  slug: string;
+  title: string;
+  price: number | null;
+  category: string;
+  subcategory: string | null;
+  gender: "M" | "F" | "U";
+  attributes: Record<string, string>;
   servings?: number;
   inStock?: boolean;
   nutritionPerServing?: { protein?: number; sugars?: number; fat?: number };
@@ -15,6 +22,7 @@ type Rule = {
   label: string;
   single?: RegExp;
   nutrition?: "lean" | "protein";
+  gender?: Audience;
 };
 
 const wheyName = /whey|сывороточ|iso(?:late| advanced|tope|\b)|изолят|gold standard|концентрат|pro.?blend|protein complex|многокомпонент/i;
@@ -32,18 +40,35 @@ const preworkout = {
 };
 const gainer = { category: "gainers", types: ["mass"], name: /gainer|gainabolic|гейнер|\bmass\b/i, label: "Гейнер", nutrition: "protein" as const };
 
-const goals: Record<GoalId, readonly [SlotId, Rule][]> = {
-  "weight-loss": [["base", isolateFirst], ["casein", casein], ["creatine", creatine]],
-  "muscle-gain": [["base", whey], ["creatine", creatine], ["preworkout", preworkout], ["casein", casein]],
-  "mass-gain": [["base", gainer], ["creatine", creatine], ["whey", whey]],
+const multivitamin = (gender: Audience): Rule => ({
+  category: "vitamins", types: ["complexes"], gender, name: /multi|vitamins & minerals|opti-?\s*(?:wo)?men/i,
+  label: gender === "M" ? "Мужской витаминный комплекс" : "Женский витаминный комплекс",
+});
+// Дозировка в названии ограничена: до 400 мг магния и до 2 мг B12 в день из добавок (NHS).
+const magnesium = { category: "vitamins", types: ["minerals"], name: /magnesium (?:citrate|glycinate) [12]\d\d mg/i, label: "Магний, 100–200 мг в порции" };
+const b12 = { category: "vitamins", types: ["complexes"], name: /b-?12\b.*\b1000 mc?g/i, label: "Витамин B12, 1000 мкг" };
+const iron = { category: "vitamins", types: ["minerals"], name: /chelated iron/i, label: "Железо, только по анализу" };
+
+const rules: Record<GoalId, Partial<Record<SlotId, Rule>>> = {
+  "weight-loss": { base: isolateFirst, casein, creatine },
+  "muscle-gain": { base: whey, creatine, preworkout, casein },
+  "mass-gain": { base: gainer, creatine, whey },
+  energy: { magnesium, b12, creatine, iron },
 };
+
+/** Витамины подбираются под пол, остальные товары общие. */
+function ruleFor(audience: Audience, goal: GoalId, slot: SlotId) {
+  const rule = rules[goal][slot] ?? (slot === "vitamins" || slot === "base" ? multivitamin(audience) : undefined);
+  if (!rule) throw Error(`Нет правила подбора: ${goal}/${slot}`);
+  return rule;
+}
 
 function read<T>(name: string): T {
   return JSON.parse(readFileSync(new URL(`../data/${name}.json`, import.meta.url), "utf8")) as T;
 }
 
 const products = read<Candidate[]>("products");
-const overrides = read<Partial<BundleMap>>("bundles-overrides");
+const overrides = read<Partial<Record<Audience, Partial<BundleMap[Audience]>>>>("bundles-overrides");
 const facts = read<{ caffeinatedPreworkout: { slugs: string[]; source: string; servings: number } }>("bundle-facts");
 const verifiedPreworkouts = new Set(facts.caffeinatedPreworkout.slugs);
 const bySlug = new Map(products.map((product) => [product.slug, product]));
@@ -56,7 +81,7 @@ function positive(value: unknown): value is number {
 }
 
 function allowed(p: Candidate) {
-  return ["protein", "gainers", "creatine", "preworkout"].includes(p.category)
+  return ["protein", "gainers", "creatine", "preworkout", "vitamins"].includes(p.category)
     && positive(p.price) && !disallowed.test(p.title);
 }
 
@@ -109,6 +134,7 @@ function ranked(rule: Rule, used: Set<string>) {
   const eligible = products.filter((p) => allowed(p) && !used.has(p.slug) && p.category === rule.category
     && (!rule.types || rule.types.includes(p.subcategory ?? ""))
     && (!rule.name || rule.name.test(p.title))
+    && (!rule.gender || p.gender === rule.gender)
     && (rule !== creatine || !combination.test(p.title))
     && (rule !== preworkout || verifiedPreworkouts.has(p.slug))
     && p.inStock !== false);
@@ -163,17 +189,17 @@ function describe(p: Candidate) {
   return `${p.title} (${currency.format(p.price!)})`;
 }
 
-for (const goal of Object.keys(goals) as GoalId[]) {
+for (const audience of audiences) for (const { id: goal, title, slots } of recommendations[audience.id]) {
   const chosen: Partial<Record<SlotId, string>> = {};
   const used = new Set<string>();
   const missing: SlotId[] = [];
   let total = 0;
   let count = 0;
-  report.push(`## ${goal}`, "", "| Слот | Товар | Доступные альтернативы | Причина выбора |", "| --- | --- | --- | --- |");
+  report.push(`## ${audience.label}: ${title} (${audience.id}, ${goal})`, "", "| Слот | Товар | Доступные альтернативы | Причина выбора |", "| --- | --- | --- | --- |");
 
-  for (const [slot, rule] of goals[goal]) {
-    const auto = ranked(rule, used);
-    const override = overrides[goal]?.[slot];
+  for (const { id: slot, optional } of slots) {
+    const auto = ranked(ruleFor(audience.id, goal, slot), used);
+    const override = overrides[audience.id]?.[goal]?.[slot];
     const target = override ? bySlug.get(override) : auto[0]?.product;
     const product = target && allowed(target) && !used.has(target.slug) ? target : undefined;
     if (override || product) chosen[slot] = override ?? product!.slug;
@@ -181,8 +207,10 @@ for (const goal of Object.keys(goals) as GoalId[]) {
     if (!product) missing.push(slot);
     else {
       used.add(product.slug);
-      total += Math.round(product.price! * 100);
-      count++;
+      if (!optional) {
+        total += Math.round(product.price! * 100);
+        count++;
+      }
     }
 
     const remaining = auto.map((row) => row.product).filter((p) => p.slug !== product?.slug && p.gender === (product?.gender ?? p.gender));
@@ -197,12 +225,12 @@ for (const goal of Object.keys(goals) as GoalId[]) {
       if (!alternatives.includes(candidate)) alternatives.push(candidate);
     }
     const reason = override ? (product ? "Ручной выбор" : "Ручная позиция недоступна") : auto[0]?.reason ?? "Нет подходящих товаров";
-    report.push(`| ${slot} | ${product ? describe(product) : "—"} | ${alternatives.map(describe).join("<br>") || "Нет"} | ${reason} |`);
+    report.push(`| ${slot}${optional ? " (вне суммы)" : ""} | ${product ? describe(product) : "—"} | ${alternatives.map(describe).join("<br>") || "Нет"} | ${reason} |`);
   }
 
-  bundles[goal] = chosen;
+  (bundles[audience.id] ??= {} as BundleMap[Audience])[goal] = chosen;
   const visible = !missing.includes("base") && count >= 2;
-  report.push("", `**Итого:** ${visible ? `${currency.format(total / 100)} за ${count} товара` : "комплекс скоро появится"}.`);
+  report.push("", `**Итого:** ${visible ? `${currency.format(total / 100)} за ${count} ${count < 5 ? "товара" : "товаров"}` : "комплекс скоро появится"}.`);
   if (missing.length) report.push(`**Без товара:** ${missing.join(", ")}.`);
   report.push("");
 }

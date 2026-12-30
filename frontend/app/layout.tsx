@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "@fontsource-variable/montserrat";
 import "@fontsource-variable/roboto";
+import { ShopSync, Toaster } from "@/components/shop-chrome";
 import { Footer, Header } from "@/components/site-chrome";
 import { siteConfig } from "@/lib/contacts";
 import "./globals.css";
@@ -19,6 +20,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Header />
         <main id="content">{children}</main>
         <Footer />
+        <ShopSync />
+        <Toaster />
       </body>
     </html>
   );

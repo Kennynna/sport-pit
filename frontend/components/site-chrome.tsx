@@ -1,7 +1,8 @@
 import { ArrowUpRight, Send } from "lucide-react";
 import Link from "next/link";
+import { ShopLinks } from "./shop-chrome";
 import { SiteNavigation } from "./site-navigation";
-import { getCategoryTree } from "@/lib/products";
+import { getCategoryTree } from "@/lib/catalog";
 import { siteConfig } from "@/lib/contacts";
 
 function Instagram({ size }: { size: number }) {
@@ -33,7 +34,9 @@ export function Header() {
     <header className="site-header">
       <div className="container header-row">
         <Logo />
-        <SiteNavigation categories={getCategoryTree()} />
+        {/* Если каталог недоступен, меню остаётся рабочим, но без списка разделов. */}
+        <SiteNavigation categories={getCategoryTree().catch(() => [])} />
+        <ShopLinks />
         <Link className="header-catalog" href="/catalog">В каталог <ArrowUpRight size={18} aria-hidden /></Link>
       </div>
     </header>
@@ -60,7 +63,7 @@ export function Footer() {
       <div className="stripe-rule" aria-hidden />
       <div className="container footer-row">
         <Logo />
-        <nav aria-label="Навигация в подвале"><Link href="/catalog">Каталог</Link><Link href="/contacts">Контакты</Link></nav>
+        <nav aria-label="Навигация в подвале"><Link href="/catalog">Каталог</Link><Link href="/cart">Корзина</Link><Link href="/contacts">Контакты</Link></nav>
         <SocialLinks />
       </div>
     </footer>

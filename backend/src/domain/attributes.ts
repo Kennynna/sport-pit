@@ -31,3 +31,21 @@ export function normalize(input:unknown) {
  }
  return result;
 }
+// Размеры, которые импорт прайса уже перенёс в «Вес нетто» или «Объём».
+const importedSize=/^\d+(?:[.,]\d+)?\s*(kg|кг|g|г|гр|ml|мл)$/i;
+const amount=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:3});
+type Described={brand:string;form:string|null;attributes:Record<string,string|{value:number;unit:string}>;legacy_attributes:Record<string,string>};
+/** Характеристики товара для витрины: готовые подписи и значения. */
+export function describe(p:Described) {
+ const rows:{label:string;value:string}[]=[];
+ const add=(label:string,value?:string|null)=>{if(value)rows.push({label,value});};
+ add('Бренд',p.brand);
+ add('Форма выпуска',p.form??p.legacy_attributes['Форма выпуска']);
+ const size=p.legacy_attributes['Вес / объём'];
+ if(size && !importedSize.test(size) && !p.attributes.weight && !p.attributes.volume) add('Вес / объём',size);
+ for(const [key,field] of Object.entries(fields)){
+  const v=p.attributes[key];
+  if(v!==undefined) add(field.label,typeof v==='string'?v:amount.format(v.value)+' '+v.unit);
+ }
+ return rows;
+}

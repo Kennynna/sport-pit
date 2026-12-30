@@ -1,14 +1,16 @@
 import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
-import { ProductCard } from "./product-card";
+import { Suspense } from "react";
+import { BuyBundle } from "./product-actions";
+import { ProductCard, ProductGridSkeleton } from "./product-card";
 import { RecommendationTabs } from "./recommendation-tabs";
 import { getBundle } from "@/lib/bundles";
 import { categoryHref } from "@/lib/categories";
 import { formatPrice } from "@/lib/products";
-import { disclaimer, recommendations, sources, type Recommendation } from "@/lib/recommendations";
+import { audiences, disclaimer, recommendations, sources, type Audience, type Recommendation } from "@/lib/recommendations";
 
-function RecommendationPanel({ goal }: { goal: Recommendation }) {
-  const bundle = getBundle(goal);
+async function RecommendationPanel({ audience, goal }: { audience: Audience; goal: Recommendation }) {
+  const bundle = await getBundle(audience, goal);
   const href = categoryHref(goal.category);
 
   return (
@@ -23,20 +25,20 @@ function RecommendationPanel({ goal }: { goal: Recommendation }) {
       {bundle ? (
         <>
           <div className="product-grid bundle-grid">
-            {bundle.entries.map(({ id, label, number, product, caffeine }) => (
+            {bundle.entries.map(({ id, label, note, number, product, caffeine }) => (
               <div className="bundle-item" key={id}>
                 <div className="bundle-role">
                   <span className="bundle-role-number" aria-hidden>{number}</span>
-                  <span>{label}{caffeine && <small>Содержит кофеин</small>}</span>
+                  <span>{label}{caffeine && <small>Содержит кофеин</small>}{note && <small>{note}</small>}</span>
                 </div>
                 <ProductCard product={product} />
               </div>
             ))}
           </div>
           <div className="bundle-total">
-            <p>Комплекс из {bundle.entries.length} товаров — <strong>{formatPrice(bundle.total)}</strong></p>
+            <p>Комплекс из {bundle.slugs.length} товаров — <strong>{formatPrice(bundle.total)}</strong></p>
             <div className="bundle-controls">
-              <button className="button button-outline" type="button" disabled>Купить комплекс</button>
+              <BuyBundle slugs={bundle.slugs} />
               <Link className="text-link" href={href}>Смотреть все товары <ArrowUpRight size={17} aria-hidden /></Link>
             </div>
           </div>
@@ -61,19 +63,22 @@ function RecommendationPanel({ goal }: { goal: Recommendation }) {
 }
 
 export function Recommendations() {
-  const tabs = recommendations.map((goal) => ({
-    id: goal.id,
-    title: goal.title,
-    panel: <RecommendationPanel goal={goal} />,
+  const groups = audiences.map((audience) => ({
+    ...audience,
+    tabs: recommendations[audience.id].map((goal) => ({
+      id: `${audience.id}-${goal.id}`,
+      title: goal.title,
+      panel: <Suspense fallback={<ProductGridSkeleton label="Загрузка комплекса" />}><RecommendationPanel audience={audience.id} goal={goal} /></Suspense>,
+    })),
   }));
 
   return (
     <section className="container section recommendations" id="recommendations" aria-labelledby="recommendations-title">
       <div className="section-lead recommendation-lead">
         <h2 id="recommendations-title">Наши рекомендации</h2>
-        <p>Выбери цель — мы собрали комплекс</p>
+        <p>Выбери, для кого и какая цель — мы собрали комплекс</p>
       </div>
-      <RecommendationTabs tabs={tabs} />
+      <RecommendationTabs groups={groups} />
     </section>
   );
 }

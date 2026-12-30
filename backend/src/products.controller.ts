@@ -1,12 +1,33 @@
 import {FileInterceptor} from '@nestjs/platform-express';
 import {randomUUID} from 'node:crypto';
-import {StreamableFile,UseInterceptors,UploadedFile,Delete,ParseUUIDPipe,Body,Controller,Get,Post,Patch,Param,UnauthorizedException,BadRequestException,NotFoundException,ConflictException,Injectable,SetMetadata,type CanActivate,type ExecutionContext} from '@nestjs/common';
+import {StreamableFile,UseInterceptors,UploadedFile,Delete,ParseUUIDPipe,Body,Controller,Get,Post,Patch,Param,Query,UnauthorizedException,BadRequestException,NotFoundException,ConflictException,Injectable,SetMetadata,type CanActivate,type ExecutionContext} from '@nestjs/common';
 import {Reflector} from '@nestjs/core';
 import {JwtService} from '@nestjs/jwt';
-import {Pool} from 'pg';
+import {Pool,type QueryResult} from 'pg';
 import {compare} from 'bcryptjs';
-import {fields,forms,normalize} from './domain/attributes.js';
+import {describe,fields,forms,normalize} from './domain/attributes.js';
+import {slugify} from './domain/slug.js';
 const Public=()=>SetMetadata('public',true);
+const cardColumns=`p.slug,p.title,COALESCE(p.sale_price,p.price)::float8 AS price,
+ CASE WHEN p.sale_price IS NOT NULL THEN p.price::float8 END AS "oldPrice",
+ p.category,c.name AS "categoryName",p.subcategory,p.gender,p.images`;
+function categoryName(input:unknown){
+ const name=typeof input==='string'?input.trim().replace(/\s+/g,' '):'';
+ if(!name)throw new BadRequestException('Введите название категории');
+ if(name.length>120)throw new BadRequestException('Название категории должно быть не длиннее 120 символов');
+ return name;
+}
+function categoryConflict(e:unknown){
+ return (e as {code?:string}).code==='23505'?new ConflictException('Категория с таким названием уже существует'):e;
+}
+/** Адрес создаётся из названия, занятый получает номер: `protein`, `protein-2`. `insert` не добавляет строку, если адрес занят. */
+async function insertWithSlug(name:string,fallback:string,insert:(slug:string)=>Promise<QueryResult>){
+ const base=slugify(name)||fallback;
+ for(let n=1;;n++){
+  const {rows}=await insert(n===1?base:`${base}-${n}`);
+  if(rows.length)return rows[0];
+ }
+}
 @Injectable()
 export class Guard implements CanActivate {
  constructor(private reflector:Reflector,private jwt:JwtService){}
@@ -19,25 +40,57 @@ export class Guard implements CanActivate {
 @Injectable()
 export class ProductsRepository {
  db=new Pool();
+ // Без обработчика обрыв простаивающего соединения с базой завершает весь процесс.
+ constructor(){this.db.on('error',e=>console.error('Потеряно соединение с базой:',e.message));}
  async categories(){return (await this.db.query('SELECT slug,name FROM categories ORDER BY name')).rows;}
+ async adminCategories(){return (await this.db.query('SELECT c.slug,c.name,count(p.slug)::int AS products FROM categories c LEFT JOIN products p ON p.category=c.slug GROUP BY c.slug ORDER BY c.name')).rows;}
  async createCategory(input:unknown){
-  if(typeof input!=='string')throw new BadRequestException('Введите название категории');
-  const name=input.trim().replace(/\s+/g,' ');
-  const slug=name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-|-$/g,'');
-  if(!slug || name.length>120)throw new BadRequestException('Введите название до 120 символов с буквами или цифрами');
-  try{return (await this.db.query('INSERT INTO categories(slug,name) VALUES($1,$2) RETURNING slug,name',[slug,name])).rows[0];}
-  catch(e){if((e as any).code==='23505')throw new ConflictException('Такая категория уже существует');throw e;}
+  const name=categoryName(input);
+  try{return await insertWithSlug(name,'razdel',slug=>this.db.query('INSERT INTO categories(slug,name) VALUES($1,$2) ON CONFLICT(slug) DO NOTHING RETURNING slug,name,0 AS products',[slug,name]));}
+  catch(e){throw categoryConflict(e);}
  }
- async list(admin:boolean){return (await this.db.query('SELECT slug,title,brand,price,sale_price,form,active,attributes,category,subcategory,gender,images,description FROM products '+(admin?'':'WHERE active')+' ORDER BY slug')).rows;}
- async save(slug:string,p:any,create:boolean){
- if(!p||typeof p.title!=='string'||!p.title.trim()||typeof p.brand!=='string'||!p.brand.trim()||(!forms.includes(p.form)&&(create||p.form!==null))||typeof p.active!=='boolean'||!/^[-\p{L}\d]+$/u.test(slug))throw new BadRequestException('Проверьте название, адрес, бренд и форму');
+ async renameCategory(slug:string,input:unknown){
+  const name=categoryName(input);
+  try{
+   const {rows}=await this.db.query('UPDATE categories SET name=$2 WHERE slug=$1 RETURNING slug,name',[slug,name]);
+   if(!rows.length)throw new NotFoundException('Категория не найдена');
+   return rows[0];
+  }catch(e){throw categoryConflict(e);}
+ }
+ // Товары и их фото удаляет база по внешним ключам, поэтому всё происходит одной операцией.
+ async deleteCategory(slug:string){
+  const {rows}=await this.db.query('WITH doomed AS (SELECT count(*)::int AS products FROM products WHERE category=$1), gone AS (DELETE FROM categories WHERE slug=$1 RETURNING slug) SELECT products FROM doomed,gone',[slug]);
+  if(!rows.length)throw new NotFoundException('Категория уже удалена');
+  return {deletedProducts:rows[0].products};
+ }
+ async storefront(slugs?:string[]){
+  return (await this.db.query(`SELECT ${cardColumns} FROM products p JOIN categories c ON c.slug=p.category WHERE p.active AND ($1::text[] IS NULL OR p.slug=ANY($1)) ORDER BY lower(p.title),p.slug`,[slugs??null])).rows;
+ }
+ async storefrontProduct(slug:string){
+  const {rows}=await this.db.query(`SELECT ${cardColumns},p.brand,p.description,p.form,p.attributes,p.legacy_attributes FROM products p JOIN categories c ON c.slug=p.category WHERE p.active AND p.slug=$1`,[slug]);
+  if(!rows.length)throw new NotFoundException('Товар не найден');
+  const {form,attributes,legacy_attributes,...product}=rows[0];
+  return {...product,details:describe({brand:product.brand,form,attributes,legacy_attributes})};
+ }
+ async adminProducts(){return (await this.db.query('SELECT slug,title,brand,price,sale_price,form,active,attributes,category,subcategory,gender,images,description FROM products ORDER BY slug')).rows;}
+ async deleteProducts(slugs:unknown){
+  if(!Array.isArray(slugs)||!slugs.length||slugs.length>1000||slugs.some(s=>typeof s!=='string'))throw new BadRequestException('Выберите товары для удаления');
+  return {deleted:(await this.db.query('DELETE FROM products WHERE slug=ANY($1)',[slugs])).rowCount??0};
+ }
+ /** Без `slug` создаёт товар. У существующего адрес не меняется, чтобы не ломались ссылки и корзины покупателей. */
+ async save(p:any,slug?:string):Promise<{slug:string}>{
+ const create=slug===undefined;
+ if(!p||typeof p.title!=='string'||!p.title.trim()||typeof p.brand!=='string'||!p.brand.trim()||(!forms.includes(p.form)&&(create||p.form!==null))||typeof p.active!=='boolean')throw new BadRequestException('Проверьте название, бренд и форму');
  for(const n of [p.price,p.sale_price])if(n!==null&&(typeof n!=='number'||!Number.isFinite(n)||n<0))throw new BadRequestException('Неверная цена');
  if(p.sale_price!==null&&(p.price===null||p.sale_price>=p.price))throw new BadRequestException('Проверьте скидку');
  let attrs;try{attrs=normalize(p.attributes);}catch(e){throw new BadRequestException((e as Error).message);}
- const args=[slug,p.title,p.brand,p.price,p.sale_price,p.form,p.active,attrs,p.description||'',p.category??null];
- try{const r=await this.db.query(create?"INSERT INTO products(slug,title,brand,price,sale_price,form,active,attributes,description,category,gender) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,COALESCE($10,'other'),'U')":"UPDATE products SET title=$2,brand=$3,price=$4,sale_price=$5,form=$6,active=$7,attributes=$8,description=$9,subcategory=CASE WHEN $10::text IS NOT NULL AND category<>$10 THEN NULL ELSE subcategory END,category=COALESCE($10,category) WHERE slug=$1",args);
- if(!r.rowCount)throw new NotFoundException();}catch(e){if((e as any).code==='23503')throw new BadRequestException('Выберите существующую категорию');if((e as any).code==='23505')throw new ConflictException('Адрес уже занят');throw e;}
- return {slug};
+ const values=[p.title,p.brand,p.price,p.sale_price,p.form,p.active,attrs,p.description||'',p.category??null];
+ try{
+  if(create)return await insertWithSlug(p.title,'tovar',free=>this.db.query("INSERT INTO products(slug,title,brand,price,sale_price,form,active,attributes,description,category,gender) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,COALESCE($10,'other'),'U') ON CONFLICT(slug) DO NOTHING RETURNING slug",[free,...values]));
+  const {rows}=await this.db.query('UPDATE products SET title=$2,brand=$3,price=$4,sale_price=$5,form=$6,active=$7,attributes=$8,description=$9,subcategory=CASE WHEN $10::text IS NOT NULL AND category<>$10 THEN NULL ELSE subcategory END,category=COALESCE($10,category) WHERE slug=$1 RETURNING slug',[slug,...values]);
+  if(!rows.length)throw new NotFoundException('Товар не найден');
+  return rows[0];
+ }catch(e){if((e as any).code==='23503')throw new BadRequestException('Выберите существующую категорию');throw e;}
  }
 }
 @Controller('api')
@@ -48,7 +101,8 @@ export class ProductsController {
  if(!correct||p.login!==process.env.ADMIN_LOGIN)throw new UnauthorizedException('Неверные данные входа');
  return {token:await this.jwt.signAsync({sub:'admin'})};
  }
- @Public() @Get('products') list(){return this.repo.list(false);}
+ @Public() @Get('products') list(@Query('slugs') slugs?:string|string[]){return this.repo.storefront(slugs===undefined?undefined:[slugs].flat().join(',').split(',').slice(0,200));}
+ @Public() @Get('products/:slug') product(@Param('slug') slug:string){return this.repo.storefrontProduct(slug);}
  @Public() @Get('categories') categories(){return this.repo.categories();}
  @Post('admin/products/:slug/photos')
  @UseInterceptors(FileInterceptor('photo',{limits:{fileSize:5*1024*1024,files:1}}))
@@ -77,8 +131,16 @@ export class ProductsController {
   return {removed:true};
  }
  @Post('admin/categories') createCategory(@Body() p:any){return this.repo.createCategory(p?.name);}
- @Get('admin/catalog') async catalog(){return {products:await this.repo.list(true),categories:await this.repo.categories(),fields,forms};}
- @Post('admin/products') create(@Body() p:any){return this.repo.save(p.slug,p,true);}
- @Patch('admin/products/:slug') update(@Param('slug') slug:string,@Body() p:any){return this.repo.save(slug,p,false);}
+ @Patch('admin/categories/:slug') renameCategory(@Param('slug') slug:string,@Body() p:any){return this.repo.renameCategory(slug,p?.name);}
+ @Delete('admin/categories/:slug') deleteCategory(@Param('slug') slug:string){return this.repo.deleteCategory(slug);}
+ @Get('admin/catalog') async catalog(){return {products:await this.repo.adminProducts(),categories:await this.repo.adminCategories(),fields,forms};}
+ @Delete('admin/products') deleteProducts(@Body() p:any){return this.repo.deleteProducts(p?.slugs);}
+ @Delete('admin/products/:slug') async deleteProduct(@Param('slug') slug:string){
+  const result=await this.repo.deleteProducts([slug]);
+  if(!result.deleted)throw new NotFoundException('Товар уже удалён');
+  return result;
+ }
+ @Post('admin/products') create(@Body() p:any){return this.repo.save(p);}
+ @Patch('admin/products/:slug') update(@Param('slug') slug:string,@Body() p:any){return this.repo.save(p,slug);}
 }
 

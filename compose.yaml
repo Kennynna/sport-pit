@@ -15,6 +15,18 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+  # База для backend: npm run test:e2e. Данные хранятся в памяти и пропадают при остановке.
+  db-test:
+    image: postgres:17-alpine
+    profiles: ["test"]
+    environment:
+      POSTGRES_USER: sport_pit
+      POSTGRES_DB: sport_pit_test
+      POSTGRES_PASSWORD: test
+    ports:
+      - "127.0.0.1:55438:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
   backend:
     build:
       context: .
@@ -37,6 +49,8 @@ services:
     build:
       context: .
       target: frontend
+    depends_on:
+      - backend
     ports:
       - "127.0.0.1:13000:3000"
 volumes:

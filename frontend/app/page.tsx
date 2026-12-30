@@ -1,12 +1,13 @@
 import { ArrowDown, ArrowRight, ArrowUpRight, BadgeRussianRuble, Beaker, BicepsFlexed, Dumbbell, Layers3, MessageCircle, Pill, Sparkles, Zap } from "lucide-react";
 import Link from "next/link";
+import { Suspense } from "react";
 import { Recommendations } from "@/components/recommendations";
-import { ProductGrid } from "@/components/product-card";
+import { ProductGrid, ProductGridSkeleton } from "@/components/product-card";
 import { SocialLinks } from "@/components/site-chrome";
+import { getCategoryTree, getProducts } from "@/lib/catalog";
 import { categoryHref } from "@/lib/categories";
 import { siteConfig } from "@/lib/contacts";
 import { heroTitle } from "@/lib/content";
-import { getCategoryTree, getProducts, type Product } from "@/lib/products";
 
 const tiles = [
   { slug: "protein", icon: Dumbbell, tone: "rose" },
@@ -53,9 +54,26 @@ function HeroArt() {
   );
 }
 
+async function CategoryTiles() {
+  const groups = await getCategoryTree();
+  return <div className="tile-grid">
+    {tiles.map(({ slug, icon: Icon, tone }) => {
+      const group = groups.find((item) => item.slug === slug);
+      return group && <Link key={slug} href={categoryHref(slug)} className={`category-tile tile-${tone}`}>
+        <Icon size={34} strokeWidth={1.85} aria-hidden />
+        <span>{group.name}</span>
+        <ArrowUpRight className="tile-arrow" size={23} aria-hidden />
+      </Link>;
+    })}
+  </div>;
+}
+
+async function FeaturedProducts() {
+  const groups = await Promise.all(featuredGroups.map((group) => getProducts(group)));
+  return <ProductGrid products={groups.flatMap((products) => products.slice(0, 1))} />;
+}
+
 export default function Home() {
-  const groups = getCategoryTree();
-  const featured = featuredGroups.map((group) => getProducts(group)[0]).filter((p): p is Product => Boolean(p));
   return (
     <>
       <section className="container hero">
@@ -79,15 +97,9 @@ export default function Home() {
           <h2 id="category-title">Категории</h2>
           <Link href="/catalog" className="text-link">Весь каталог <ArrowUpRight size={19} aria-hidden /></Link>
         </div>
-        <div className="tile-grid">
-          {tiles.map(({ slug, icon: Icon, tone }) => (
-            <Link key={slug} href={categoryHref(slug)} className={`category-tile tile-${tone}`}>
-              <Icon size={34} strokeWidth={1.85} aria-hidden />
-              <span>{groups.find((item) => item.slug === slug)?.name}</span>
-              <ArrowUpRight className="tile-arrow" size={23} aria-hidden />
-            </Link>
-          ))}
-        </div>
+        <Suspense fallback={<div className="tile-grid" aria-hidden>{tiles.map(({ slug, tone }) => <div key={slug} className={`category-tile tile-${tone}`} />)}</div>}>
+          <CategoryTiles />
+        </Suspense>
       </section>
 
       <section className="container audience" aria-label="Подборки для него и для неё">
@@ -97,7 +109,9 @@ export default function Home() {
 
       <section className="container section" aria-labelledby="featured-title">
         <div className="section-lead"><h2 id="featured-title">Из каталога</h2><ArrowDown size={25} aria-hidden /></div>
-        <ProductGrid products={featured} />
+        <Suspense fallback={<ProductGridSkeleton label="Загрузка товаров" />}>
+          <FeaturedProducts />
+        </Suspense>
       </section>
 
       <section className="container benefits" aria-label="О витрине">

@@ -4,10 +4,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Breadcrumbs } from "@/components/breadcrumbs";
-import { ProductGrid } from "@/components/product-card";
-import { siteConfig } from "@/lib/contacts";
+import { ProductGrid, ProductGridSkeleton } from "@/components/product-card";
+import { decodeSegment, getCategoryTree, getProducts } from "@/lib/catalog";
 import { categoryHref } from "@/lib/categories";
-import { getCategoryTree, getProducts } from "@/lib/products";
+import { siteConfig } from "@/lib/contacts";
 
 type Props = PageProps<"/catalog/[[...section]]">;
 type Query = Awaited<Props["searchParams"]>;
@@ -19,34 +19,19 @@ const sorts = [
 ] as const;
 const pageSize = 24;
 
-function resolveSection(section: string[] = []) {
-  const [category, subcategory, ...rest] = section;
-  const group = getCategoryTree().find((item) => item.slug === category);
+async function resolveSection(params: Props["params"]) {
+  const [category, subcategory, ...rest] = ((await params).section ?? []).map(decodeSegment);
+  const tree = await getCategoryTree();
+  const group = tree.find((item) => item.slug === category);
   const child = group?.children.find((item) => item.slug === subcategory);
   if (rest.length || (category && !group) || (subcategory && !child)) notFound();
-  return { group, child };
-}
-
-export function generateStaticParams() {
-  return [
-    { section: [] },
-    ...getCategoryTree().flatMap((group) => [
-      { section: [group.slug] },
-      ...group.children.map((child) => ({ section: [group.slug, child.slug] })),
-    ]),
-  ];
+  return { tree, group, child };
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { group, child } = resolveSection((await params).section);
+  const { group, child } = await resolveSection(params);
   const title = child?.name ?? group?.name ?? "Каталог";
   return { title, description: `${title} — каталог спортивных добавок ${siteConfig.name} с розничными ценами.` };
-}
-
-function CatalogSkeleton() {
-  return <div className="product-grid skeleton-grid" aria-label="Загрузка каталога">
-    {Array.from({ length: 4 }, (_, index) => <div key={index} className="skeleton-card" />)}
-  </div>;
 }
 
 function sortedPrice(a: number | null, b: number | null, direction: number) {
@@ -55,13 +40,24 @@ function sortedPrice(a: number | null, b: number | null, direction: number) {
   return (a - b) * direction;
 }
 
-async function CatalogResults({ query, section }: { query: Promise<Query>; section: ReturnType<typeof resolveSection> }) {
+function SectionSkeleton() {
+  return <>
+    <Breadcrumbs current="Каталог" />
+    <div className="skeleton-block skeleton-title" aria-hidden />
+    <div className="category-nav" aria-hidden>
+      {Array.from({ length: 5 }, (_, index) => <div key={index} className="skeleton-block skeleton-chip" />)}
+    </div>
+    <ProductGridSkeleton label="Загрузка каталога" />
+  </>;
+}
+
+async function CatalogResults({ query, section }: { query: Promise<Query>; section: Awaited<ReturnType<typeof resolveSection>> }) {
   const { group, child } = section;
   const values = await query;
   const gender = genders.find((item) => item.value === values.gender)?.value ?? "";
   const sort = sorts.find((item) => item.value === values.sort)?.value ?? "";
   const path = group ? categoryHref(group.slug, child?.slug) : "/catalog";
-  const products = getProducts(group?.slug, child?.slug).filter((product) => {
+  const products = (await getProducts(group?.slug, child?.slug)).filter((product) => {
     if (!gender) return true;
     return product.gender === gender || (gender !== "U" && product.gender === "U");
   });
@@ -107,14 +103,14 @@ async function CatalogResults({ query, section }: { query: Promise<Query>; secti
   </>;
 }
 
-export default async function Catalog({ params, searchParams }: Props) {
-  const section = resolveSection((await params).section);
-  const { group, child } = section;
+async function CatalogSection({ params, query }: { params: Props["params"]; query: Promise<Query> }) {
+  const section = await resolveSection(params);
+  const { tree, group, child } = section;
   const title = child?.name ?? group?.name ?? "Каталог";
   const trail = group ? [{ label: "Каталог", href: "/catalog" }] : [];
   if (group && child) trail.push({ label: group.name, href: categoryHref(group.slug) });
 
-  return <div className="container inner-page catalog-page">
+  return <>
     <Breadcrumbs trail={trail} current={title} />
     <h1>{title}</h1>
     <nav className="category-nav" aria-label={group ? "Подкатегории" : "Разделы каталога"}>
@@ -124,10 +120,18 @@ export default async function Catalog({ params, searchParams }: Props) {
           {group.children.map((item) => <Link className="chip" key={item.slug} href={categoryHref(group.slug, item.slug)} aria-current={child?.slug === item.slug ? "page" : undefined}>{item.name}</Link>)}
           <Link className="chip" href="/catalog">Все категории</Link>
         </>
-      ) : getCategoryTree().map((item) => <Link className="chip" key={item.slug} href={categoryHref(item.slug)}>{item.name}</Link>)}
+      ) : tree.map((item) => <Link className="chip" key={item.slug} href={categoryHref(item.slug)}>{item.name}</Link>)}
     </nav>
-    <Suspense fallback={<CatalogSkeleton />}>
-      <CatalogResults query={searchParams} section={section} />
+    <Suspense fallback={<ProductGridSkeleton label="Загрузка каталога" />}>
+      <CatalogResults query={query} section={section} />
+    </Suspense>
+  </>;
+}
+
+export default function Catalog({ params, searchParams }: Props) {
+  return <div className="container inner-page catalog-page">
+    <Suspense fallback={<SectionSkeleton />}>
+      <CatalogSection params={params} query={searchParams} />
     </Suspense>
   </div>;
 }

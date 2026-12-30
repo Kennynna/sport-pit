@@ -1,18 +1,56 @@
 {
-  "weight-loss": {
-    "base": "levrone-anabolic-iso-whey-2-kg-banana-peach",
-    "casein": "ylp-casein-900-g-chocolate",
-    "creatine": "regpharm-creatine-monohydrate-300-g"
+  "M": {
+    "weight-loss": {
+      "base": "levrone-anabolic-iso-whey-2-kg-banana-peach",
+      "casein": "ylp-casein-900-g-chocolate",
+      "creatine": "regpharm-creatine-monohydrate-300-g",
+      "vitamins": "eowin-multivitamins-for-men-60-таблеток"
+    },
+    "muscle-gain": {
+      "base": "levrone-gold-whey-2-kg-banana-peach",
+      "creatine": "regpharm-creatine-monohydrate-300-g",
+      "preworkout": "dorian-yates-blood-guts-blueberry-380-g",
+      "casein": "ylp-casein-900-g-chocolate",
+      "vitamins": "eowin-multivitamins-for-men-60-таблеток"
+    },
+    "mass-gain": {
+      "base": "nuclear-nutrition-atomic-mass-3-kg-bunty",
+      "creatine": "regpharm-creatine-monohydrate-300-g",
+      "whey": "levrone-gold-whey-2-kg-banana-peach",
+      "vitamins": "eowin-multivitamins-for-men-60-таблеток"
+    },
+    "energy": {
+      "base": "eowin-multivitamins-for-men-60-таблеток",
+      "magnesium": "fuel-up-magnesium-citrate-200-mg-60-tabs",
+      "b12": "fuel-up-vitamin-b12-methylcobalamin-1000-mcg-100-tabs",
+      "creatine": "regpharm-creatine-monohydrate-300-g"
+    }
   },
-  "muscle-gain": {
-    "base": "levrone-gold-whey-2-kg-banana-peach",
-    "creatine": "regpharm-creatine-monohydrate-300-g",
-    "preworkout": "dorian-yates-blood-guts-blueberry-380-g",
-    "casein": "ylp-casein-900-g-chocolate"
-  },
-  "mass-gain": {
-    "base": "nuclear-nutrition-atomic-mass-3-kg-bunty",
-    "creatine": "regpharm-creatine-monohydrate-300-g",
-    "whey": "levrone-gold-whey-2-kg-banana-peach"
+  "F": {
+    "weight-loss": {
+      "base": "levrone-anabolic-iso-whey-2-kg-banana-peach",
+      "casein": "ylp-casein-900-g-chocolate",
+      "creatine": "regpharm-creatine-monohydrate-300-g",
+      "vitamins": "on-opti-women-60-caps"
+    },
+    "muscle-gain": {
+      "base": "levrone-gold-whey-2-kg-banana-peach",
+      "creatine": "regpharm-creatine-monohydrate-300-g",
+      "preworkout": "dorian-yates-blood-guts-blueberry-380-g",
+      "casein": "ylp-casein-900-g-chocolate",
+      "vitamins": "on-opti-women-60-caps"
+    },
+    "mass-gain": {
+      "base": "nuclear-nutrition-atomic-mass-3-kg-bunty",
+      "creatine": "regpharm-creatine-monohydrate-300-g",
+      "whey": "levrone-gold-whey-2-kg-banana-peach",
+      "vitamins": "on-opti-women-60-caps"
+    },
+    "energy": {
+      "base": "on-opti-women-60-caps",
+      "magnesium": "fuel-up-magnesium-citrate-200-mg-60-tabs",
+      "b12": "fuel-up-vitamin-b12-methylcobalamin-1000-mcg-100-tabs",
+      "iron": "fuel-up-chelated-iron-36-mg-90-vcaps"
+    }
   }
 }

@@ -45,6 +45,12 @@ export function CardMedia({ product }: { product: Product }) {
   </div>;
 }
 
+export function ProductThumb({ product }: { product: Product }) {
+  return <div className={`product-media order-thumb media-${product.category}`}>
+    {product.images[0] ? <ProductImage src={product.images[0]} alt="" sizes="96px" /> : <Placeholder />}
+  </div>;
+}
+
 export function ProductGallery({ product }: { product: Product }) {
   const [viewport, carousel] = useEmblaCarousel();
   const [selected, setSelected] = useState(0);

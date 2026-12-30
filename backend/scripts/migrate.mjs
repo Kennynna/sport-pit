@@ -21,13 +21,11 @@ try {
  }
  await db.query("INSERT INTO schema_migrations VALUES('001')");
  }
- if(!(await db.query("SELECT 1 FROM schema_migrations WHERE version='002'")).rowCount){
-  await db.query(await fs.readFile(new URL('../migrations/002_categories.sql',import.meta.url),'utf8'));
-  await db.query("INSERT INTO schema_migrations VALUES('002')");
- }
- if(!(await db.query("SELECT 1 FROM schema_migrations WHERE version='003'")).rowCount){
- await db.query(await fs.readFile(new URL('../migrations/003_photos.sql',import.meta.url),'utf8'));
- await db.query("INSERT INTO schema_migrations VALUES('003')");
+ for(const file of ['002_categories.sql','003_photos.sql','004_category_cascade.sql']){
+ const version=file.slice(0,3);
+ if((await db.query('SELECT 1 FROM schema_migrations WHERE version=$1',[version])).rowCount)continue;
+ await db.query(await fs.readFile(new URL('../migrations/'+file,import.meta.url),'utf8'));
+ await db.query('INSERT INTO schema_migrations VALUES($1)',[version]);
  }
  await db.query('COMMIT');
 } catch(e){await db.query('ROLLBACK');throw e;} finally{await db.end();}

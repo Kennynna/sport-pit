@@ -1,0 +1,6 @@
+[
+  {"slug":"whey-a","title":"Whey A","price":3500,"category":"protein","subcategory":"whey","gender":"U","images":[],"attributes":{"Бренд":"Alpha","Вес / объём":"900 g","Вкус":"Vanilla","Форма выпуска":"Powder"}},
+  {"slug":"whey-b","title":"Whey B","price":2990.5,"category":"protein","subcategory":"whey","gender":"M","images":[],"attributes":{"Бренд":"Beta","Вес / объём":"5 lb"}},
+  {"slug":"creatine-a","title":"Creatine A","price":1800,"category":"creatine","subcategory":"monohydrate","gender":"U","images":[],"attributes":{"Бренд":"Alpha"}},
+  {"slug":"bcaa-a","title":"BCAA A","price":null,"category":"bcaa","subcategory":"classic","gender":"F","images":[],"attributes":{"Бренд":"Alpha"}}
+]

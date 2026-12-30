@@ -2,10 +2,33 @@
 
 import { ArrowDown, ArrowUpRight, Menu, X } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef } from "react";
+import { Suspense, use, useEffect, useRef } from "react";
 import { categoryHref, type Category } from "@/lib/categories";
 
-export function SiteNavigation({ categories }: { categories: Category[] }) {
+type MenuProps = { categories: Promise<Category[]>; onSelect: () => void };
+
+function MegaMenuCategories({ categories, onSelect }: MenuProps) {
+  return use(categories).map((category) => (
+    <div key={category.slug}>
+      <Link onClick={onSelect} href={categoryHref(category.slug)} className="menu-heading">{category.name}</Link>
+      {category.children.map((child) => (
+        <Link key={child.slug} onClick={onSelect} href={categoryHref(category.slug, child.slug)}>{child.name}</Link>
+      ))}
+    </div>
+  ));
+}
+
+function DrawerCategories({ categories, onSelect }: MenuProps) {
+  return use(categories).map((category) => category.children.length ? (
+    <details key={category.slug} name="catalog-accordion">
+      <summary>{category.name} <ArrowDown size={16} aria-hidden /></summary>
+      <Link href={categoryHref(category.slug)} onClick={onSelect}>Все в разделе</Link>
+      {category.children.map((child) => <Link key={child.slug} href={categoryHref(category.slug, child.slug)} onClick={onSelect}>{child.name}</Link>)}
+    </details>
+  ) : <Link key={category.slug} href={categoryHref(category.slug)} onClick={onSelect}>{category.name}</Link>);
+}
+
+export function SiteNavigation({ categories }: { categories: Promise<Category[]> }) {
   const panel = useRef<HTMLDetailsElement>(null);
   const drawer = useRef<HTMLDialogElement>(null);
   const mobileToggle = useRef<HTMLButtonElement>(null);
@@ -51,14 +74,7 @@ export function SiteNavigation({ categories }: { categories: Category[] }) {
           <div className="mega-menu">
             <Link href="/catalog" className="menu-all" onClick={closeMenus}>Смотреть весь каталог <ArrowUpRight size={17} aria-hidden /></Link>
             <div className="mega-grid">
-              {categories.map((category) => (
-                <div key={category.slug}>
-                  <Link onClick={closeMenus} href={categoryHref(category.slug)} className="menu-heading">{category.name}</Link>
-                  {category.children.map((child) => (
-                    <Link key={child.slug} onClick={closeMenus} href={categoryHref(category.slug, child.slug)}>{child.name}</Link>
-                  ))}
-                </div>
-              ))}
+              <Suspense><MegaMenuCategories categories={categories} onSelect={closeMenus} /></Suspense>
             </div>
           </div>
         </details>
@@ -77,13 +93,7 @@ export function SiteNavigation({ categories }: { categories: Category[] }) {
           <div className="drawer-heading"><strong>Меню</strong><button type="button" aria-label="Закрыть меню" className="icon-button" onClick={closeMenus}><X size={21} aria-hidden /></button></div>
           <Link href="/" onClick={closeMenus}>Главная</Link>
           <Link className="menu-all" href="/catalog" onClick={closeMenus}>Весь каталог <ArrowUpRight size={18} aria-hidden /></Link>
-          {categories.map((category) => category.children.length ? (
-            <details key={category.slug} name="catalog-accordion">
-              <summary>{category.name} <ArrowDown size={16} aria-hidden /></summary>
-              <Link href={categoryHref(category.slug)} onClick={closeMenus}>Все в разделе</Link>
-              {category.children.map((child) => <Link key={child.slug} href={categoryHref(category.slug, child.slug)} onClick={closeMenus}>{child.name}</Link>)}
-            </details>
-          ) : <Link key={category.slug} href={categoryHref(category.slug)} onClick={closeMenus}>{category.name}</Link>)}
+          <Suspense><DrawerCategories categories={categories} onSelect={closeMenus} /></Suspense>
           <Link href="/#recommendations" onClick={closeMenus}>Рекомендации</Link>
           <Link href="/contacts" onClick={closeMenus}>Контакты</Link>
         </nav>
